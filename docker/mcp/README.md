@@ -5,6 +5,9 @@ Build from the repository root on Linux amd64 with BuildKit using
 The image runs the upstream Bolt extended profile on port 8000 at /mcp/.
 It includes CPU PyTorch, spaCy en_core_web_sm and GLiNER2.5 Base.
 The GLiNER model card is bundled at /opt/gliner/README.md.
+GPT-6 Luna handles LLM extraction and observer summaries. The OpenAI adapter
+uses reasoning-model parameters for Luna. Embeddings use text-embedding-3-small.
+For LLM-only extraction set NAM_EXTRACTION__EXTRACTOR_TYPE=llm.
 
 Supply NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD, NEO4J_DATABASE and OPENAI_API_KEY
 at runtime. Restrict HTTP access to a trusted authenticated gateway.

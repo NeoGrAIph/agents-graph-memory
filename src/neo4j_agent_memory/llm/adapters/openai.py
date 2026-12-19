@@ -56,7 +56,7 @@ def _strip_provider_prefix(model: str) -> str:
 
 #: Model families that reason before they answer. They take no sampling
 #: temperature, and their output limit covers the reasoning as well.
-_REASONING_PREFIXES = ("gpt-5", "o1", "o3", "o4")
+_REASONING_PREFIXES = ("gpt-5", "gpt-6-luna", "o1", "o3", "o4")
 
 #: Output tokens allowed on top of a caller's limit for a reasoning model, so
 #: that a limit sized for the visible answer does not cut the reasoning short
@@ -314,13 +314,11 @@ class OpenAIProvider(_OpenAISDKMixin):
     ) -> T:
         """One-shot strict-mode call. Raises on validation/schema errors."""
         client = self._ensure_client()
-        schema = response_model.model_json_schema()
-        # OpenAI's strict mode requires ``additionalProperties: false`` at
-        # every object level. Pydantic-generated schemas don't include this
-        # automatically; we patch the top-level schema here as a best-effort.
-        # Adapters that need deeper guarantees should override.
-        if isinstance(schema, dict) and schema.get("type") == "object":
-            schema.setdefault("additionalProperties", False)
+        from openai import pydantic_function_tool
+
+        # Reuse the SDK's strict schema conversion for nested objects and
+        # required fields. Only the schema is sent, without registering a tool.
+        schema = pydantic_function_tool(response_model)["function"]["parameters"]
 
         kwargs: dict[str, Any] = {
             "model": self._bare_model,

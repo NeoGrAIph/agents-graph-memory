@@ -308,7 +308,8 @@ async def test_openai_embedding_request_keywords_exist_in_installed_sdk() -> Non
     _assert_kwargs_accepted(sent, openai.AsyncOpenAI(api_key="x").embeddings.create)
 
 
-async def test_openai_reasoning_model_takes_no_temperature() -> None:
+@pytest.mark.parametrize("model", ["openai/gpt-5", "openai/gpt-6-luna"])
+async def test_openai_reasoning_model_takes_no_temperature(model: str) -> None:
     """A reasoning model rejects a temperature and ``max_tokens`` outright."""
     openai = pytest.importorskip("openai")
     from neo4j_agent_memory.llm.adapters.openai import OpenAIProvider, is_reasoning_model
@@ -317,7 +318,7 @@ async def test_openai_reasoning_model_takes_no_temperature() -> None:
     assert not is_reasoning_model("openai/gpt-4o-mini")
 
     recorder = _Recorder()
-    provider = OpenAIProvider("openai/gpt-5", api_key="x")
+    provider = OpenAIProvider(model, api_key="x")
     provider._client = _FakeOpenAIClient(recorder)  # type: ignore[assignment]
     await provider.complete(
         [ChatMessage(role="user", content="hi")], temperature=0.0, max_tokens=260
@@ -330,7 +331,7 @@ async def test_openai_reasoning_model_takes_no_temperature() -> None:
     assert provider._timeout >= 600
 
     structured_recorder = _Recorder()
-    structured = OpenAIProvider("openai/gpt-5", api_key="x")
+    structured = OpenAIProvider(model, api_key="x")
     structured._client = _FakeOpenAIClient(  # type: ignore[assignment]
         structured_recorder, content='{"value": "ok"}'
     )
@@ -338,6 +339,21 @@ async def test_openai_reasoning_model_takes_no_temperature() -> None:
         [ChatMessage(role="user", content="extract")], _Extraction, temperature=0.0
     )
     assert "temperature" not in structured_recorder.last
+
+
+async def test_luna_extraction_schema_is_strict_for_nested_objects() -> None:
+    pytest.importorskip("openai")
+    from neo4j_agent_memory.extraction._payloads import ExtractionPayload
+    from neo4j_agent_memory.llm.adapters.openai import OpenAIProvider
+
+    recorder = _Recorder()
+    provider = OpenAIProvider("openai/gpt-6-luna", api_key="x")
+    provider._client = _FakeOpenAIClient(recorder, content="{}")  # type: ignore[assignment]
+    await provider.complete_structured([ChatMessage(role="user", content="hi")], ExtractionPayload)
+    schema = recorder.last["response_format"]["json_schema"]["schema"]
+    for obj in [schema, *schema["$defs"].values()]:
+        assert obj["additionalProperties"] is False
+        assert set(obj["required"]) == set(obj["properties"])
 
 
 async def test_openai_other_models_keep_their_sampling_arguments() -> None:

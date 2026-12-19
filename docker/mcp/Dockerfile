@@ -18,4 +18,4 @@ RUN uv pip install --no-deps . && uv pip check
 ENV HOME=/tmp HF_HUB_OFFLINE=1 FASTMCP_STREAMABLE_HTTP_PATH=/mcp/
 USER 10001:10001
 EXPOSE 8000
-ENTRYPOINT ["neo4j-agent-memory","mcp","serve","--transport","http","--host","0.0.0.0","--port","8000","--backend","bolt","--profile","extended","--llm","openai/gpt-4o-mini","--embedding","openai/text-embedding-3-small"]
+ENTRYPOINT ["neo4j-agent-memory","mcp","serve","--transport","http","--host","0.0.0.0","--port","8000","--backend","bolt","--profile","extended","--llm","openai/gpt-6-luna","--embedding","openai/text-embedding-3-small"]
