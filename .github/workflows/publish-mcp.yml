@@ -1,0 +1,39 @@
+name: Publish Agent Memory MCP
+on:
+  push:
+    branches: [fork]
+    paths:
+      - docker/mcp/**
+      - src/**
+      - uv.lock
+      - pyproject.toml
+      - .github/workflows/publish-mcp.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    if: github.repository == 'NeoGrAIph/agents-graph-memory' && github.ref == 'refs/heads/fork'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Build and verify CLI
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          image="ghcr.io/neograiph/agents-graph-memory:$version-neograiph.${GITHUB_RUN_NUMBER}"
+          docker build -f docker/mcp/Dockerfile --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image" .
+          docker run --rm "$image" --help
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+      - name: Publish to GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
